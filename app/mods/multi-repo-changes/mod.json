@@ -1,0 +1,10 @@
+{
+  "place": "none",
+  "title": "Multi-Repo Changes",
+  "focusable": true,
+  "overlay": { "kind": "dialog", "width": 520, "height": 0.85 },
+  "palette": [
+    { "title": "Multi-Repo Changes: Toggle panel", "command": "mod.open", "args": { "name": "multi-repo-changes" }, "words": "git changes repos commit" },
+    { "title": "Multi-Repo Changes: Open in split pane", "command": "pane.split", "args": { "direction": "right", "mod": "multi-repo-changes" }, "words": "git changes repos commit diff" }
+  ]
+}

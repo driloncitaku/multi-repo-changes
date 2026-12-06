@@ -1,0 +1,20 @@
+id = "multi-repo-changes"
+name = "Multi-Repo Changes"
+version = "0.1.0"
+min_herdr_version = "0.9.0"
+description = "Scan the folders of a space for git repositories and show the working-tree changes of each"
+platforms = ["linux", "macos", "windows"]
+
+[[actions]]
+id = "show-changes"
+title = "Git changes in this space"
+contexts = ["workspace"]
+command = ["node", "src/open-pane.js"]
+
+[[panes]]
+id = "changes"
+title = "Git changes"
+placement = "popup"
+width = "80%"
+height = "80%"
+command = ["node", "src/tui.js"]

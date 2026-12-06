@@ -1,0 +1,10 @@
+{
+  "name": "multi-repo-changes",
+  "version": "0.1.0",
+  "description": "Herdr plugin and app panel: every git repo in your workspace, one changes view",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "once": "node src/tui.js --once"
+  }
+}

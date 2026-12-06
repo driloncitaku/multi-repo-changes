@@ -1,0 +1,5 @@
+{
+  "layout:multi-repo-changes": {
+    "cmd-alt-g": { "command": "layout.toggle", "args": { "id": "panel" } }
+  }
+}
