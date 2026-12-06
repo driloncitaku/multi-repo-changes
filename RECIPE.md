@@ -1,6 +1,9 @@
-# Rebuild brief: the Herdr app layer
+# Multi Repo Changes
 
-How the `app/` layer is put together, in case you want to rebuild or extend it.
+Every git repository of a workspace in one Changes panel: grouped per-repo changes,
+diffs across repos, ahead/behind, and commit per repo or all at once.
+
+How the app layer is put together, in case you want to rebuild or extend it.
 
 ## Pieces
 
