@@ -83,7 +83,7 @@ Optional `config.json` inside `herdr plugin config-dir multi-repo-changes`:
 
 ## The Herdr app layer
 
-`app/` adds a native panel for the [Herdr app](https://herdr.dev/), installed into
+`layouts/`, `mods/` and `keys.json` add a native panel for the [Herdr app](https://herdr.dev/), installed into
 `~/.config/herdr-app` (the app's whole interface is files — see `AGENTS.md` there):
 
 - `mods/multi-repo-changes/` — replaces the native **Changes** panel for multi-repo
@@ -105,9 +105,9 @@ Optional `config.json` inside `herdr plugin config-dir multi-repo-changes`:
 Install:
 
 ```sh
-cp app/layouts/multi-repo-changes.json app/layouts/multi-repo-changes.svg ~/.config/herdr-app/layouts/
-cp -r app/mods/multi-repo-changes ~/.config/herdr-app/mods/
-# merge app/keys.json into ~/.config/herdr-app/keys.json
+cp layouts/multi-repo-changes.json layouts/multi-repo-changes.svg ~/.config/herdr-app/layouts/
+cp -r mods/multi-repo-changes ~/.config/herdr-app/mods/
+# merge keys.json into ~/.config/herdr-app/keys.json
 herdr-app check ~/.config/herdr-app/mods/multi-repo-changes
 herdr-app do layout.switch '{"name":"multi-repo-changes"}'
 ```
@@ -119,7 +119,7 @@ The mod shells out to `git` directly — it does not need the plugin.
 ```sh
 npm test                                  # unit tests (node:test, no dependencies)
 npm run once -- --root /path/to/folder    # one-shot text report
-herdr-app check app/mods/multi-repo-changes
+herdr-app check mods/multi-repo-changes
 ```
 
 ## Repository layout
@@ -135,7 +135,7 @@ multi-repo-changes/
       status.js        # git status --porcelain parsing per repo
       herdr.js         # resolves the scan root from Herdr context
   test/                # node:test unit tests
-  app/                 # Herdr app layer: mod, layout, keys
+  layouts/ mods/ keys.json RECIPE.md   # Herdr app layer
 ```
 
 ## Publishing
