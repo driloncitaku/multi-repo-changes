@@ -88,7 +88,7 @@ Optional `config.json` inside `herdr plugin config-dir multi-repo-changes`:
 
 - `mods/multi-repo-changes/` — replaces the native **Changes** panel for multi-repo
   workspaces: every repository under the workspace folder gets a section in one grouped
-  list (branch, file count, +/− totals), the diff view follows the selected file across
+  list (branch, ahead/behind sync state, file count, +/− totals), the diff view follows the selected file across
   repos, and the commit box commits every repository that has changes
   (`git add -A && git commit` per repo, failures reported per repository). Each dirty
   repo's header also has its own **Commit** button that scopes the same message to just
