@@ -117,14 +117,15 @@ export default class GitHerdChanges extends View {
     this.discoveredFor = folder;
     cx.spawn(async (cx) => {
       try {
-        // No -maxdepth: BSD find (the app exec environment) lacks it, so the
-        // depth limit is applied to the results in JS instead.
-        const r = await exec("sh", ["-c", `find ${JSON.stringify(folder)} \\( -name node_modules -o -name bin -o -name obj -o -name dist -o -name target -o -name vendor -o -name .Trash \\) -prune -o -name .git -print || true`], { cwd: folder, on, timeout: 15000 });
+        // -maxdepth bounds the walk at the source (a .git sits one level below
+        // its repo); dependency/build folders are pruned so the depth budget
+        // is not spent descending into them.
+        const max = Number(DISCOVER_DEPTH) + 1;
+        const r = await exec("sh", ["-c", `find . -maxdepth ${max} \\( -name node_modules -o -name bin -o -name obj -o -name dist -o -name target -o -name vendor -o -name .Trash \\) -prune -o -name .git -print || true`], { cwd: folder, on, timeout: 15000 });
         if (r.code !== 0) throw new Error(r.stderr || `find exited ${r.code}`);
-        const prefix = folder.endsWith("/") ? folder : folder + "/";
         const roots = (r.stdout || "").split("\n").filter(Boolean)
           .map((p) => p.replace(/\/\.git$/, ""))
-          .filter((p) => p === folder || (p.startsWith(prefix) && p.slice(prefix.length).split("/").length <= Number(DISCOVER_DEPTH)))
+          .map((p) => (p === "." ? folder : folder + "/" + p.replace(/^\.\//, "")))
           .sort();
         const known = this.cache[folder]?.repos;
         if (JSON.stringify(roots) !== JSON.stringify(known)) {
@@ -206,16 +207,25 @@ export default class GitHerdChanges extends View {
     });
   }
 
-  // One repository's working-tree status: branch, per-file porcelain entries
-  // with numstat, capped at 1000 files.
+  // One repository's working-tree status: branch, sync state and the file
+  // entries from one porcelain v2 call, plus numstat for the +/− counts.
   async status(root, on) {
     const git = (args) => exec("git", [...READ, ...args], { cwd: root, on });
-    const status = await git(["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"]);
-    if (status.code !== 0) return { files: [], hasHead: false, branch: null, error: "Not a git repository" };
-    const head = await git(["rev-parse", "--verify", "HEAD"]);
-    const branch = await git(["branch", "--show-current"]);
+    const status = await git(["status", "--porcelain=v2", "--branch", "-z", "--no-renames", "--untracked-files=all"]);
+    if (status.code !== 0) return { files: [], hasHead: false, branch: null, ahead: 0, behind: 0, error: "Not a git repository" };
+    let branch = null, ahead = 0, behind = 0, hasHead = true;
+    const entries = [];
+    for (const rec of status.stdout.split("\0")) {
+      if (rec.startsWith("# branch.head ")) { const h = rec.slice(14); branch = h === "(detached)" ? null : h; }
+      else if (rec.startsWith("# branch.oid ")) hasHead = !rec.includes("(initial)");
+      else if (rec.startsWith("# branch.ab ")) { const m = /^\+(\d+) -(\d+)/.exec(rec.slice(12)); if (m) { ahead = +m[1]; behind = +m[2]; } }
+      else if (rec.startsWith("? ")) entries.push({ xy: "??", path: rec.slice(2) });
+      else if (rec.startsWith("u ")) entries.push({ xy: "UU", path: rec.split(" ").slice(10).join(" ") });
+      else if (rec.startsWith("1 ")) { const f = rec.split(" "); entries.push({ xy: f[1], path: f.slice(8).join(" ") }); }
+    }
+    const head = hasHead;
     const stats = {};
-    const results = head.code === 0 ? [await git(["diff", "HEAD", "--numstat", "-z", "--no-renames"])] : [await git(["diff", "--cached", "--numstat", "-z", "--no-renames"]), await git(["diff", "--numstat", "-z", "--no-renames"])];
+    const results = head ? [await git(["diff", "HEAD", "--numstat", "-z", "--no-renames"])] : [await git(["diff", "--cached", "--numstat", "-z", "--no-renames"]), await git(["diff", "--numstat", "-z", "--no-renames"])];
     for (const result of results) {
       if (result.code !== 0) throw new Error(result.stderr);
       for (const entry of result.stdout.split("\0")) {
@@ -226,15 +236,14 @@ export default class GitHerdChanges extends View {
       }
     }
     const files = [];
-    const entries = status.stdout.split("\0").filter(Boolean);
-    for (const entry of entries.slice(0, 1000)) {
-      const xy = entry.slice(0, 2), path = entry.slice(3), fresh = xy === "??";
+    for (const { xy, path } of entries.slice(0, 1000)) {
+      const fresh = xy === "??";
       const conflict = xy.includes("U") || xy === "AA" || xy === "DD";
       const s = conflict ? "U" : xy.includes("D") ? "D" : fresh || xy.includes("A") ? "A" : "M";
       const stat = stats[path] ?? { add: 0, del: 0 };
       files.push({ path, status: s, fresh, ...stat });
     }
-    return { files, hasHead: head.code === 0, branch: branch.code === 0 ? branch.stdout.trim() || null : null, error: null, limited: entries.length > 1000 };
+    return { files, hasHead, branch, ahead, behind, error: null, limited: entries.length > 1000 };
   }
 
   async load(root, path, context) {
@@ -307,6 +316,8 @@ export default class GitHerdChanges extends View {
     return h_flex().id(`repo-header-${root}`).h(26).flex_none().px(8).gap(6).items_center().mt(4)
       .child(div().text_size(11).font_semibold().text_color(t.muted).truncate().max_w(220).child(name))
       .when(Boolean(d.branch), (e) => e.child(div().text_size(10).px(5).py(1).rounded(4).border_1().border_color(t.border).text_color(t.dim).child(d.branch)))
+      .when(d.ahead > 0, (e) => e.child(div().text_size(10).text_color(t.ansi2).child(`\u2191${d.ahead}`)))
+      .when(d.behind > 0, (e) => e.child(div().text_size(10).text_color(t.ansi1).child(`\u2193${d.behind}`)))
       .when(d.files.length > 0, (e) => e.child(div().text_size(10).text_color(t.dim).child(`${d.files.length} file${d.files.length === 1 ? "" : "s"}`)))
       .when(d.files.length === 0 && !d.error, (e) => e.child(div().text_size(10).text_color(t.ansi2).child("clean")))
       .when(Boolean(d.error), (e) => e.child(div().text_size(10).text_color(t.ansi1).child(d.error)))
